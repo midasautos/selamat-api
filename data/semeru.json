@@ -1,0 +1,22 @@
+{
+  "_note": "DATA DUMMY untuk demo. Ganti dengan data resmi BPBD/BPS/PVMBG sebelum produksi.",
+  "volcano": { "code": "SMR", "name": "Semeru", "lat": -8.108, "lng": 112.922 },
+  "dusun": [
+    { "id": "swl", "nama": "Sumberwuluh", "lat": -8.175, "lng": 112.965, "kk": 420, "lansia": 65, "disabilitas": 12, "ibu_hamil": 8, "balita": 40, "krb": 3 },
+    { "id": "spr", "nama": "Supiturang", "lat": -8.150, "lng": 112.980, "kk": 380, "lansia": 52, "disabilitas": 9, "ibu_hamil": 7, "balita": 35, "krb": 3 },
+    { "id": "oro", "nama": "Oro-oro Ombo", "lat": -8.140, "lng": 112.990, "kk": 210, "lansia": 30, "disabilitas": 6, "ibu_hamil": 4, "balita": 18, "krb": 3 },
+    { "id": "srb", "nama": "Sumberurip", "lat": -8.160, "lng": 112.975, "kk": 260, "lansia": 34, "disabilitas": 5, "ibu_hamil": 5, "balita": 22, "krb": 2 },
+    { "id": "tmy", "nama": "Tamanayu", "lat": -8.155, "lng": 112.970, "kk": 300, "lansia": 41, "disabilitas": 7, "ibu_hamil": 6, "balita": 26, "krb": 2 },
+    { "id": "prj", "nama": "Pronojiwo", "lat": -8.183, "lng": 112.982, "kk": 510, "lansia": 58, "disabilitas": 10, "ibu_hamil": 9, "balita": 44, "krb": 1 }
+  ],
+  "posko": [
+    { "id": "p1", "nama": "Balai Desa Sumberwuluh", "lat": -8.170, "lng": 112.960, "kapasitas": 300, "di_luar_krb": true },
+    { "id": "p2", "nama": "Balai Desa Supiturang", "lat": -8.145, "lng": 112.975, "kapasitas": 250, "di_luar_krb": true },
+    { "id": "p3", "nama": "Lapangan Pronojiwo", "lat": -8.185, "lng": 112.985, "kapasitas": 500, "di_luar_krb": true },
+    { "id": "p4", "nama": "Balai Desa Oro-oro Ombo", "lat": -8.138, "lng": 112.988, "kapasitas": 200, "di_luar_krb": false }
+  ],
+  "bottleneck": [
+    { "id": "b1", "nama": "Jembatan Perak", "lat": -8.165, "lng": 112.955, "catatan": "rawan putus saat lahar" },
+    { "id": "b2", "nama": "Jalur Curah Kobokan", "lat": -8.158, "lng": 112.968, "catatan": "aliran lahar" }
+  ]
+}

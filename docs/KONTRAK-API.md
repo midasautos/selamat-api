@@ -1,0 +1,200 @@
+# Kontrak API — TITIK KRITIS
+### Framework-agnostic (bisa Express / NestJS / SvelteKit)
+
+Base URL dev: `http://localhost:3000`
+Base URL prod: `https://<domain-backend>`
+Semua response: **JSON**.
+
+---
+
+## GET /api/health
+Cek server & database.
+
+```json
+{ "ok": true, "db": false }
+```
+
+---
+
+## GET /api/status
+Status semua gunung api (dari MAGMA).
+
+```json
+{
+  "url": "https://vsi.esdm.go.id",
+  "latest": [
+    { "level": 3, "status": "Level III (Siaga)", "jumlah": 3,
+      "daftar_gunungapi": ["Awu", "Merapi", "Semeru"] }
+  ]
+}
+```
+
+---
+
+## GET /api/status-date
+Status + tanggal berlaku.
+
+---
+
+## GET /api/volcano/:code/var
+VAR per gunung. Contoh Semeru: `/api/volcano/SMR/var`.
+
+---
+
+## GET /api/ven/latest
+Letusan terbaru.
+
+---
+
+## GET /api/vona/latest
+VONA terbaru.
+
+---
+
+## GET /api/geohazard?lat=&lng=
+Risiko lokasi (KRB, gerakan tanah, gempa, tsunami).
+
+Contoh: `/api/geohazard?lat=-8.1&lng=113.0`
+
+```json
+{
+  "success": true,
+  "data": {
+    "provinsi": "JAWA TIMUR",
+    "kab_kota": "LUMAJANG",
+    "volcano": { "namobj": "SEMERU" },
+    "ground_movement": { "unsur": "Tinggi" },
+    "earthquake": { "kelas": "..." },
+    "tsunami": null
+  }
+}
+```
+
+---
+
+## GET /api/priority
+Skor prioritas per dusun (0–100) + level warna.
+
+```json
+[
+  { "id": "swl", "nama": "Sumberwuluh", "kk": 420, "lansia": 65,
+    "krb": 3, "skor": 92, "level": "merah",
+    "posko_terdekat": "Balai Desa Sumberwuluh", "jarak_posko_km": 0.8 }
+]
+```
+
+**Rumus:** `0.4 paparan + 0.3 kerentanan + 0.2 beban + 0.1 akses`
+**Level:** `merah` ≥ 66, `kuning` ≥ 40, `hijau` < 40.
+
+---
+
+## GET /api/posko
+Daftar posko + kapasitas.
+
+```json
+[
+  { "id": "p1", "nama": "Balai Desa Sumberwuluh",
+    "lat": -8.17, "lng": 112.96, "kapasitas": 300, "di_luar_krb": true }
+]
+```
+
+---
+
+## GET /api/bottleneck
+Titik rawan (jembatan, jalur lahar).
+
+---
+
+## GET /api/dashboard
+Gabungan untuk Command Center.
+
+```json
+{
+  "volcano": { "code": "SMR", "name": "Semeru" },
+  "status": { "latest": [] },
+  "priority": [],
+  "posko": [],
+  "bottleneck": [],
+  "updated_at": "2026-12-11T..."
+}
+```
+
+---
+
+## GET /api/route?from=lat,lng&to=lat,lng
+Rute + estimasi waktu.
+
+Contoh: `/api/route?from=-8.17,112.96&to=-8.185,112.985`
+
+```json
+{
+  "source": "osrm",
+  "distance_km": 2.4,
+  "duration_min": 6,
+  "geometry": { "type": "LineString", "coordinates": [] }
+}
+```
+
+---
+
+## POST /api/confirm
+Simpan konfirmasi evakuasi.
+
+Body:
+```json
+{ "dusun": "Sumberwuluh", "status": "sudah evakuasi", "note": "-" }
+```
+Response:
+```json
+{ "ok": true, "id": 1 }
+```
+
+---
+
+## GET /api/confirm
+Daftar konfirmasi (terbaru dulu).
+
+```json
+[
+  { "id": 1, "dusun": "Sumberwuluh", "status": "sudah evakuasi",
+    "note": null, "created_at": "2026-12-11T..." }
+]
+```
+
+---
+
+## GET /api/magma/*
+Proxy generik ke MAGMA (untuk endpoint lain).
+
+---
+
+## Model data MySQL
+
+```sql
+CREATE TABLE confirmations (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  dusun VARCHAR(120) NOT NULL,
+  status VARCHAR(40) NOT NULL,
+  note TEXT,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE magma_token (
+  id INT PRIMARY KEY,
+  token TEXT NOT NULL,
+  expires_at BIGINT NOT NULL,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+```
+
+---
+
+## Catatan implementasi (NestJS)
+- `MagmaModule` → login, token, cache, proxy.
+- `VolcanoModule` → status, VAR, VEN, VONA.
+- `PriorityModule` → skor prioritas.
+- `PoskoModule` → posko, bottleneck.
+- `ConfirmModule` → konfirmasi (MySQL).
+- Gunakan `@nestjs/config` untuk env.
+- Token MAGMA disimpan di MySQL (tabel `magma_token`), bukan memori.
+- Cache respons 60 detik.
