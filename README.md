@@ -1,6 +1,6 @@
-# TITIK KRITIS — Backend NestJS
+# SIAGA RESPON — Backend NestJS
 
-Backend NestJS untuk TITIK KRITIS. Menjembatani frontend dengan **API MAGMA** dan **MySQL**.
+Backend NestJS untuk SIAGA RESPON. Menjembatani frontend dengan **API MAGMA** dan **MySQL**.
 
 ## Struktur
 ```
