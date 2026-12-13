@@ -1,31 +1,47 @@
 import { applyDecorators, CanActivate, ExecutionContext, ForbiddenException, Injectable, SetMetadata, UnauthorizedException, UseGuards } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
-import { Role } from './entities/user.entity';
+import { DataSource } from 'typeorm';
+import { Role, User } from './entities/user.entity';
 
 export interface AuthUser {
   id: number;
   username: string;
+  name: string;
   role: Role;
+}
+
+export const COOKIE = 'pandu_session';
+
+/** Sesi dari cookie HttpOnly (frontend) atau header Bearer (Apidog, curl). */
+export async function readUser(req: any, jwt: JwtService, db: DataSource): Promise<AuthUser | undefined> {
+  const [type, bearer] = String(req.headers.authorization || '').split(' ');
+  const cookie = String(req.headers.cookie || '').match(new RegExp(`(?:^|; )${COOKIE}=([^;]+)`))?.[1];
+  const token = type === 'Bearer' ? bearer : cookie;
+  if (!token) return undefined;
+  try {
+    const user = await jwt.verifyAsync<AuthUser>(token);
+    // Akun yang dinonaktifkan operator langsung kehilangan sesinya.
+    const account = await db.getRepository(User).findOneBy({ id: user.id });
+    return account && account.state !== 'nonaktif' ? user : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function requireRole(user: AuthUser | undefined, roles: Role[]) {
+  if (!user) throw new UnauthorizedException('Sesi habis. Silakan masuk lagi.');
+  if (roles.length && !roles.includes(user.role)) throw new ForbiddenException(`Khusus ${roles.join(' / ')}`);
 }
 
 @Injectable()
 export class AuthGuard implements CanActivate {
-  constructor(private readonly jwt: JwtService, private readonly reflector: Reflector) {}
+  constructor(private readonly jwt: JwtService, private readonly reflector: Reflector, private readonly db: DataSource) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const req = context.switchToHttp().getRequest();
-    const [type, token] = String(req.headers.authorization || '').split(' ');
-    if (type !== 'Bearer' || !token) throw new UnauthorizedException('Belum login');
-    try {
-      req.user = await this.jwt.verifyAsync<AuthUser>(token);
-    } catch {
-      throw new UnauthorizedException('Sesi tidak valid atau habis, login lagi');
-    }
-    const roles = this.reflector.get<Role[]>('roles', context.getHandler());
-    if (roles.length && !roles.includes(req.user.role)) {
-      throw new ForbiddenException(`Khusus ${roles.join(' / ')}`);
-    }
+    req.user = await readUser(req, this.jwt, this.db);
+    requireRole(req.user, this.reflector.get<Role[]>('roles', context.getHandler()));
     return true;
   }
 }

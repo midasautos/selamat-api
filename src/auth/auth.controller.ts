@@ -1,6 +1,7 @@
-import { Body, Controller, Get, HttpCode, Post, Req } from '@nestjs/common';
-import { Auth } from './auth.guard';
-import { AuthService } from './auth.service';
+import { Body, Controller, Get, HttpCode, Post, Req, Res } from '@nestjs/common';
+import { Request, Response } from 'express';
+import { Auth, COOKIE } from './auth.guard';
+import { AuthService, SESSION_MS } from './auth.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { LoginDto } from './dto/login.dto';
 
@@ -8,10 +9,19 @@ import { LoginDto } from './dto/login.dto';
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
+  /** Token hanya dikirim sebagai cookie HttpOnly, tidak pernah ke JavaScript. */
   @Post('auth/login')
   @HttpCode(200)
-  login(@Body() dto: LoginDto) {
-    return this.auth.login(dto);
+  async login(@Body() dto: LoginDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const { token, session } = await this.auth.login(dto);
+    res.cookie(COOKIE, token, { httpOnly: true, sameSite: 'strict', secure: req.secure, path: '/api', maxAge: SESSION_MS });
+    return session;
+  }
+
+  @Post('auth/logout')
+  @HttpCode(204)
+  logout(@Res({ passthrough: true }) res: Response) {
+    res.clearCookie(COOKIE, { path: '/api' });
   }
 
   @Get('auth/me')

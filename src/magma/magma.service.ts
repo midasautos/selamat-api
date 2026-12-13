@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as fs from 'fs';
 import * as path from 'path';
+import { dnsFallback } from './dns-fallback';
 
 @Injectable()
 export class MagmaService {
@@ -27,6 +28,7 @@ export class MagmaService {
       this.logger.error('MAGMA_APP_ID / MAGMA_SECRET_KEY belum diisi di .env');
     }
     this.loadToken();
+    dnsFallback(this.base);
   }
 
   private loadToken() {

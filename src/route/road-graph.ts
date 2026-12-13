@@ -81,11 +81,11 @@ export class RoadGraph {
 
   /** Ruas yang tertutup oleh titik-titik halangan. */
   // shortcut: memeriksa semua ruas per titik; pakai indeks spasial kalau area atau jumlah laporan membesar.
-  blockedEdges(points: LatLng[]): Set<Edge> {
+  blockedEdges(points: (LatLng & { radiusKm?: number })[]): Set<Edge> {
     const blocked = new Set<Edge>();
     for (const at of points) {
       for (const s of this.segments) {
-        if (segmentKm(at, s.a, s.b) <= BLOCK_KM) s.edges.forEach((e) => blocked.add(e));
+        if (segmentKm(at, s.a, s.b) <= Math.max(BLOCK_KM, at.radiusKm ?? 0)) s.edges.forEach((e) => blocked.add(e));
       }
     }
     return blocked;

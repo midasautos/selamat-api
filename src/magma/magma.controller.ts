@@ -15,11 +15,6 @@ export class MagmaController {
     }
   }
 
-  @Get('status')
-  status() {
-    return this.safe(() => this.magma.get('/api/v2/volcano/list/status'));
-  }
-
   @Get('status-date')
   statusDate() {
     return this.safe(() => this.magma.get('/api/v2/volcano/list/status-date'));

@@ -1,108 +1,202 @@
-# SIAGA RESPON — Backend NestJS
+<div align="center">
 
-Backend NestJS untuk SIAGA RESPON. Menjembatani frontend dengan **API MAGMA** dan **MySQL**.
+<a href="https://nestjs.com/"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Logo NestJS" /></a>
 
-## Struktur
+# PANDU API
+
+**Pemetaan Arah & Navigasi Darurat Utama**
+
+Backend NestJS untuk aplikasi mitigasi dan evakuasi erupsi gunung api · MAGMA API HACK 2026
+
+</div>
+
+---
+
+## Daftar isi
+
+- [Deskripsi](#deskripsi)
+- [Status implementasi](#status-implementasi)
+- [Struktur proyek](#struktur-proyek)
+- [Cara menjalankan](#cara-menjalankan)
+- [Panduan pengembangan](#panduan-pengembangan)
+- [Package utama](#package-utama)
+- [Data, atribusi, dan hak cipta](#data-atribusi-dan-hak-cipta)
+
+## Deskripsi
+
+PANDU adalah sistem pendukung mitigasi dan respons bencana gunung api berbasis data geospasial yang memanfaatkan API MAGMA Indonesia (PVMBG, Kementerian ESDM) sebagai sumber utama informasi aktivitas vulkanik dan potensi bahaya. Data diintegrasikan dengan informasi topografi, jaringan jalan, serta data fasilitas publik untuk menghasilkan pemetaan risiko yang lebih komprehensif.
+
+Aplikasi menyediakan pemetaan wilayah prioritas berdasarkan estimasi potensi dampak terhadap masyarakat, fasilitas kesehatan, sekolah, permukiman, dan infrastruktur penting lainnya. Melalui analisis terrain, sistem memodelkan potensi arah aliran lava serta mengestimasi waktu kedatangannya (Estimated Time to Impact/ETI). Hasil estimasi digunakan untuk memprioritaskan area, merekomendasikan lokasi aman evakuasi dan pos pengungsian, serta menyusun rute bagi first responder.
+
+Sebagai lapisan pengambilan keputusan, PANDU menambahkan prioritas berbasis waktu (margin keamanan), kapasitas posko, rute yang menghindari zona bahaya dan bottleneck, serta konfirmasi evakuasi. Fokus awal pengembangan adalah Gunung Semeru, sektor tenggara (Kecamatan Pronojiwo, Candipuro, dan Pasirian), dengan rancangan yang siap diperluas ke gunung api lain.
+
+Frontend-nya (PWA SvelteKit) ada di repositori terpisah, `PANDU`.
+
+## Status implementasi
+
+Deskripsi di atas adalah rancangan produk. Ini yang **sudah berjalan** di versi sekarang:
+
+| Fitur | Keadaan |
+| --- | --- |
+| Status gunung dan rekomendasi resmi dari MAGMA, dengan cadangan data terakhir | Berjalan |
+| Rute jalan menghindari zona KRB dan hambatan terverifikasi | Berjalan |
+| Posko, desa, area kritis, hambatan; laporan warga dan verifikasi operator | Berjalan |
+| Konfirmasi evakuasi: hitungan orang dan status lokasi | Berjalan |
+| Penugasan, instruksi, log aktivitas, akun petugas, pembaruan langsung | Berjalan |
+| Estimasi waktu kedatangan (ETI) | Sederhana: jarak garis lurus dengan kecepatan lahar tetap |
+| Analisis terrain dan pemodelan arah aliran lava | Belum ada |
+| Pemetaan prioritas dari data penduduk, fasilitas, dan infrastruktur | Belum ada; urutan lokasi memakai zona KRB |
+| Margin keamanan dan analisis bottleneck | Belum ada |
+| Notifikasi push saat status berubah | Belum ada; hanya di mode simulasi frontend |
+
+Data posko, desa, dan fasilitas bawaan adalah **data contoh**. Aplikasi ini bukan kanal peringatan resmi PVMBG.
+
+## Struktur proyek
+
 ```
-src/
-├── main.ts
-├── app.module.ts
-├── app.controller.ts
-├── common/      → jarak
-├── auth/        → login dan role operator / rescuer
-├── database/    → koneksi TypeORM + data awal
-├── magma/       → login, token, cache, proxy MAGMA
-├── village/      → dusun dan titik rawan
-├── shelter/     → titik pengungsian (bisa tambah sendiri)
-├── priority/    → skor prioritas, dashboard
-├── route/       → rute
-├── roadblock/   → laporan jalan terhalang
-└── confirm/     → konfirmasi evakuasi
-Tiap modul berisi controller, service, dan bila perlu dto/ serta entities/.
-data/
-└── semeru.json  → data contoh (ganti dengan data asli)
+selamat-api/
+├── src/
+│   ├── main.ts            titik masuk: CORS, validasi global
+│   ├── app.module.ts      daftar modul
+│   ├── auth/              login cookie, role operator dan petugas
+│   ├── points/            titik peta, verifikasi, laporan warga, posko, zona KRB
+│   ├── field/             penugasan, instruksi, catatan lapangan, akun, pengaturan, SSE
+│   ├── audit/             log aktivitas (siapa melakukan apa dan kapan)
+│   ├── evacuation/        desa pendataan dan penghitung evakuasi
+│   ├── facilities/        faskes, sekolah, titik kumpul
+│   ├── status/            status gunung, estimasi dampak, templat pesan
+│   ├── eruption/          pernyataan erupsi oleh operator
+│   ├── route/             rute jalan (Dijkstra) menghindari KRB dan hambatan
+│   ├── magma/             klien MAGMA: token, cache, cadangan DNS
+│   ├── database/          koneksi MySQL atau sql.js
+│   └── common/            jarak, batas wilayah, sinkron since/ETag
+├── data/
+│   ├── roads.json         jaringan jalan dari OpenStreetMap
+│   └── krb.json           grid zona KRB dari MAGMA
+├── scripts/               pembuat ulang data jalan dan KRB
+├── test/                  tes kontrak API dan klien MAGMA
+└── docs/                  kontrak API dan dokumen pendukung
 ```
 
-## Cara pakai
+## Cara menjalankan
 
-### 1. Install
+### Kebutuhan
+
+- Node.js 20 atau lebih baru
+- MySQL (opsional; tanpa MySQL dipakai file `data/selamat.db`)
+- `app_id` dan `secret_key` API MAGMA
+
+### Langkah
+
+1. Pasang dependensi.
+
+   ```bash
+   npm install
+   cp .env.example .env
+   ```
+
+2. Isi `.env`.
+
+   | Variabel | Keterangan |
+   | --- | --- |
+   | `MAGMA_APP_ID`, `MAGMA_SECRET_KEY` | kredensial MAGMA |
+   | `MAGMA_BASE_URL` | bawaan `https://vsi.esdm.go.id/data` |
+   | `PORT` | bawaan `3000` |
+   | `OPERATOR_USERNAME`, `OPERATOR_PASSWORD` | akun operator pertama, password minimal 8 karakter |
+   | `PETUGAS_USERNAME`, `PETUGAS_PASSWORD` | akun petugas pertama, password minimal 8 karakter |
+   | `JWT_SECRET` | teks acak panjang; kalau kosong, sesi hangus tiap restart |
+   | `MYSQL_HOST` | kosongkan untuk memakai file lokal |
+   | `MYSQL_PORT`, `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_DATABASE` | database harus sudah dibuat |
+
+3. Jalankan.
+
+   ```bash
+   npm run start:dev                  # pengembangan, http://localhost:3000
+   npm run build && npm run start:prod   # produksi
+   ```
+
+   Jalankan dari folder proyek, karena `data/` dan file token dibaca relatif terhadap folder itu.
+
+4. Cek: buka `http://localhost:3000` untuk daftar endpoint, atau `http://localhost:3000/api/status`.
+
+Akun `operator` dan `petugas` dibuat otomatis saat start kalau role itu belum punya akun. Mengubah password di `.env` tidak mengubah akun yang sudah ada.
+
+### Menghubungkan frontend
+
+Di folder `PANDU`, isi `.env`:
+
+```
+PUBLIC_USE_MOCK=false
+PUBLIC_API_BASE=/api
+```
+
+Lalu `npm run dev`; permintaan `/api` diteruskan ke port 3000. Pakai `/api` apa adanya: alamat lengkap ke origin lain membuat cookie login diblokir browser.
+
+## Panduan pengembangan
+
+### Tes
+
 ```bash
-cd magma-backend-nest
-npm install
+npm run check   # tes kontrak API dan klien MAGMA
+npm run build   # cek tipe
 ```
 
-### 2. Buat `.env`
+Tes memakai MAGMA palsu dan database sementara, jadi aman dijalankan tanpa kredensial.
+
+### Aturan kode
+
+- Nama folder, class, function, dan endpoint memakai bahasa Inggris. Pesan untuk pengguna memakai bahasa Indonesia.
+- Satu fitur satu folder di `src/`: module, controller, service, entity, DTO.
+- Semua input divalidasi lewat DTO (`class-validator`); input salah dijawab `422`.
+- Endpoint yang butuh login memakai `@Auth()`; khusus role tertentu `@Auth('operator')`.
+- Waktu disimpan sebagai teks ISO 8601.
+- Bentuk request dan respons mengikuti `src/lib/api/types.ts` di frontend. Kalau kontrak berubah, ubah keduanya dan `docs/KONTRAK-API.md`.
+- Daftar yang sering diminta memakai `since` dan ETag (`src/common/sync.ts`).
+- Perubahan data penting dicatat lewat `AuditService.log()`.
+
+### Aturan MAGMA
+
+- Login maksimal **1 kali per jam**. Token disimpan di `.token` dan dipakai ulang; jangan hapus sembarangan.
+- Jangan polling dengan jeda di bawah **3 detik**.
+- Jangan commit `.env`, `.token`, atau `.login_at`.
+
+### Memperbarui data peta
+
 ```bash
-cp .env.example .env
-```
-Isi:
-```
-MAGMA_SECRET_KEY=<secret dari panitia>
-```
-Opsional MySQL (kalau kosong, data disimpan di `data/selamat.db`):
-```
-MYSQL_HOST=...
-MYSQL_PORT=3306
-MYSQL_USER=...
-MYSQL_PASSWORD=...
-MYSQL_DATABASE=...
+node scripts/fetch-roads.mjs   # jalan dari OpenStreetMap
+node scripts/sample-krb.mjs    # zona KRB dari MAGMA, 1 permintaan per 3 detik (lama)
 ```
 
-### 3. Jalankan
-```bash
-npm run start:dev
-```
-Buka: `http://localhost:3000/`
+### Keterbatasan yang diketahui
 
-## Endpoint
+- Endpoint `/api/magma/*` dan `/api/geohazard` terbuka tanpa login dan belum dibatasi jeda 3 detik secara global.
+- Skema database diubah otomatis (`synchronize: true`); pakai migration sebelum ada data produksi.
+- Batas percobaan login, batas laporan, dan SSE disimpan di memori satu server.
 
-| Method | Endpoint | Fungsi |
-|---|---|---|
-| GET | `/api/health` | cek server |
-| GET | `/api/status` | status semua gunung api |
-| GET | `/api/status-date` | status + tanggal |
-| GET | `/api/volcano/SMR/var` | VAR Semeru |
-| GET | `/api/ven/latest` | letusan terbaru |
-| GET | `/api/vona/latest` | VONA terbaru |
-| GET | `/api/geohazard?lat=&lng=` | risiko lokasi |
-| GET | `/api/village` | data dusun |
-| GET | `/api/shelter` | data posko |
-| POST | `/api/shelter` | tambah posko `{nama, lat, lng, kapasitas?}`, KRB dicek otomatis |
-| DELETE | `/api/shelter/:id` | hapus posko |
-| GET | `/api/bottleneck` | titik rawan |
-| GET | `/api/priority` | skor prioritas dusun |
-| GET | `/api/dashboard` | gabungan untuk Command Center |
-| GET | `/api/route?from=&to=` | rute menghindari KRB; tanpa `to` menuju posko aman terbaik |
-| POST | `/api/roadblock` | lapor jalan terhalang, sekaligus minta rute baru |
-| GET | `/api/roadblock` | daftar halangan aktif |
-| DELETE | `/api/roadblock/:id` | cabut halangan (petugas) |
-| POST | `/api/auth/login` | login petugas |
-| GET | `/api/auth/me` | user yang login |
-| POST, GET | `/api/user` | kelola akun (operator) |
-| GET | `/api/confirm/summary` | penghitung orang diselamatkan |
-| DELETE | `/api/confirm/:id` | hapus laporan salah (operator) |
-| POST | `/api/confirm` | simpan konfirmasi |
-| GET | `/api/confirm` | daftar konfirmasi |
-| GET | `/api/magma/*` | proxy generik |
+## Package utama
 
-## Data rute
-```bash
-node scripts/fetch-roads.mjs   # jalan sekitar Semeru dari OpenStreetMap
-node scripts/sample-krb.mjs    # level KRB di sepanjang jalan dari MAGMA, 1 request per 3 detik
-```
-Hasilnya `data/roads.json` dan `data/krb.json`. Restart server setelah data berubah.
-Atribusi wajib: © kontributor OpenStreetMap (ODbL) dan MAGMA Indonesia, PVMBG.
+| Package | Versi | Dipakai untuk | Lisensi | Hak cipta |
+| --- | --- | --- | --- | --- |
+| [`@nestjs/common`, `core`, `platform-express`](https://nestjs.com/) | 10.4 | kerangka API, HTTP, SSE | MIT | © Kamil Myśliwiec |
+| [`@nestjs/config`](https://github.com/nestjs/config) | 3.3 | membaca `.env` | MIT | © Kamil Myśliwiec |
+| [`@nestjs/jwt`](https://github.com/nestjs/jwt) | 10.2 | sesi login | MIT | © Kamil Myśliwiec |
+| [`@nestjs/typeorm`](https://github.com/nestjs/typeorm) | 10.0 | integrasi database | MIT | © Kamil Myśliwiec |
+| [`typeorm`](https://typeorm.io/) | 0.3 | entity dan query | MIT | © kontributor TypeORM |
+| [`mysql2`](https://github.com/sidorares/node-mysql2) | 3 | koneksi MySQL | MIT | © Andrey Sidorov dan kontributor |
+| [`sql.js`](https://github.com/sql-js/sql.js) | 1.17 | database file tanpa server | MIT | © penulis sql.js |
+| [`class-validator`](https://github.com/typestack/class-validator) | 0.15 | validasi input | MIT | © TypeStack |
+| [`class-transformer`](https://github.com/typestack/class-transformer) | 0.5 | ubah input ke DTO | MIT | © TypeStack |
+| [`express`](https://expressjs.com/) | 4 | server HTTP di bawah NestJS | MIT | © TJ Holowaychuk dan kontributor |
+| [`rxjs`](https://rxjs.dev/) | 7 | aliran SSE | Apache-2.0 | © Google, Netflix, Microsoft, dan kontributor |
+| [`reflect-metadata`](https://github.com/rbuckton/reflect-metadata) | 0.2 | metadata decorator | Apache-2.0 | © Microsoft |
 
-## Cek otomatis
-```bash
-npm run check
-```
+Untuk pengembangan: `typescript` (Apache-2.0, © Microsoft), `ts-node` (MIT, © Blake Embrey), `@nestjs/cli` (MIT, © Kamil Myśliwiec).
 
-## Catatan
-- `data/semeru.json` hanya dipakai untuk mengisi tabel yang masih kosong. Status KRB posko selalu diambil dari MAGMA, bukan dari file ini. Setelah mengubahnya, hapus `data/selamat.db` (posko buatan ikut terhapus).
-- Isi `OPERATOR_PASSWORD` dan `JWT_SECRET` di `.env`. Akses per role ada di `docs/KONTRAK-API.md`.
-- Token MAGMA disimpan di `.token` (atau bisa dikembangkan ke MySQL).
-- Cache respons 60 detik.
-- Login maks 1×/jam.
-- Secret hanya di `.env` server.
-- Data contoh di `data/semeru.json` — ganti dengan data resmi.
+## Data, atribusi, dan hak cipta
+
+| Sumber | Dipakai untuk | Ketentuan |
+| --- | --- | --- |
+| [MAGMA Indonesia](https://magma.esdm.go.id/), PVMBG, Badan Geologi, Kementerian ESDM | status gunung, rekomendasi, zona KRB | mengikuti ketentuan MAGMA API HACK 2026; atribusi wajib |
+| [OpenStreetMap](https://www.openstreetmap.org/copyright) | jaringan jalan (`data/roads.json`) | © kontributor OpenStreetMap, ODbL 1.0 |
+
+Logo NestJS adalah milik proyek NestJS dan dipakai hanya untuk menyebut teknologi yang digunakan.
