@@ -8,6 +8,8 @@
 
 Backend NestJS untuk aplikasi mitigasi dan evakuasi erupsi gunung api · MAGMA API HACK 2026
 
+**[Dokumentasi API (Apidog)](https://pandu.apidog.io/)**
+
 </div>
 
 ---
