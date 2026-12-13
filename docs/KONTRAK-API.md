@@ -101,7 +101,7 @@ Daftar posko + kapasitas.
 ---
 
 ## POST /api/shelter
-Tambah titik pengungsian. Header `x-officer-key` wajib kalau `OFFICER_KEY` diisi di server.
+Tambah titik pengungsian. Wajib login.
 
 Body (`kapasitas` opsional):
 ```json
@@ -110,7 +110,7 @@ Body (`kapasitas` opsional):
 Response: data posko. `di_luar_krb` diisi otomatis dari MAGMA: `true` di luar KRB, `false` di dalam KRB, `null` gagal dicek. Hanya `true` yang direkomendasikan.
 
 ## DELETE /api/shelter/:id
-Hapus posko. Header sama seperti di atas. Response `{ "ok": true }`.
+Hapus posko. Wajib login. Response `{ "ok": true }`.
 
 Input yang tidak valid (di semua endpoint) dijawab HTTP 400.
 
@@ -164,7 +164,7 @@ Jalan di KRB tidak diblokir, hanya diberi penalti, supaya orang di dalam zona te
 ---
 
 ## POST /api/roadblock
-Tombol "jalan terhalang". Ruas dalam 30 m dari titik ditutup untuk semua rute sampai dihapus. Tanpa kunci petugas.
+Tombol "jalan terhalang". Ruas dalam 30 m dari titik ditutup untuk semua rute sampai dihapus. Tanpa login.
 
 Body (`note`, `from`, `to` opsional):
 ```json
@@ -182,33 +182,69 @@ Response:
 Daftar halangan aktif, terbaru dulu.
 
 ## DELETE /api/roadblock/:id
-Cabut halangan. Header `x-officer-key` wajib kalau `OFFICER_KEY` diisi.
+Cabut halangan. Wajib login.
+
+---
+
+## Login petugas
+
+Endpoint bertanda "wajib login" butuh header `Authorization: Bearer <token>`. Token berlaku 12 jam.
+
+| Akses | Endpoint |
+|---|---|
+| Tanpa login (warga) | health, data MAGMA, geohazard, shelter (GET), route, roadblock (GET, POST), bottleneck |
+| Operator dan rescuer | village, priority, dashboard, confirm (GET, POST), confirm/summary, shelter (POST, DELETE), roadblock (DELETE) |
+| Operator saja | user (GET, POST), confirm (DELETE) |
+
+Tanpa token: 401. Role tidak sesuai: 403.
+
+## POST /api/auth/login
+```json
+{ "username": "operator", "password": "..." }
+```
+Response:
+```json
+{ "token": "...", "user": { "id": 1, "username": "operator", "nama": "Operator", "role": "operator" } }
+```
+401 kalau salah, 429 setelah 5 kali gagal (tunggu 5 menit).
+
+## GET /api/auth/me
+User yang sedang login: `{ "id", "username", "role" }`.
+
+## POST /api/user
+Operator membuat akun. `role`: `operator` atau `rescuer`, password minimal 8 karakter.
+```json
+{ "username": "budi", "password": "password-budi", "nama": "Budi", "role": "rescuer" }
+```
+
+## GET /api/user
+Daftar akun (tanpa password). Operator saja.
 
 ---
 
 ## POST /api/confirm
-Simpan konfirmasi evakuasi.
+Laporan evakuasi dari petugas. `dusun` harus sama dengan nama di `/api/village`. `jumlah` = orang diselamatkan pada laporan ini.
 
-Body:
 ```json
-{ "dusun": "Sumberwuluh", "status": "sudah evakuasi", "note": "-" }
+{ "dusun": "Sumberwuluh", "status": "sudah evakuasi", "jumlah": 7, "note": "-" }
 ```
-Response:
-```json
-{ "ok": true, "id": 1 }
-```
-
----
+Response: `{ "ok": true, "id": 1 }`
 
 ## GET /api/confirm
-Daftar konfirmasi (terbaru dulu).
+Daftar laporan terbaru dulu, termasuk `jumlah` dan `pelapor`.
 
+## GET /api/confirm/summary
+Penghitung orang diselamatkan. Juga ada di `/api/dashboard` pada key `evacuation`.
 ```json
-[
-  { "id": 1, "dusun": "Sumberwuluh", "status": "sudah evakuasi",
-    "note": null, "created_at": "2026-12-11T..." }
-]
+{
+  "total_diselamatkan": 7,
+  "per_dusun": [{ "dusun": "Sumberwuluh", "kk": 420, "diselamatkan": 7 }],
+  "per_pelapor": [{ "pelapor": "budi", "diselamatkan": 7 }]
+}
 ```
+
+## DELETE /api/confirm/:id
+Operator menghapus laporan yang salah.
 
 ---
 

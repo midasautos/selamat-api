@@ -1,5 +1,5 @@
-import { Body, Controller, Delete, Get, Param, ParseIntPipe, Post, UseGuards } from '@nestjs/common';
-import { OfficerGuard } from '../common/officer.guard';
+import { Body, Controller, Delete, Get, Param, ParseIntPipe, Post } from '@nestjs/common';
+import { Auth } from '../auth/auth.guard';
 import { CreateRoadblockDto } from './dto/create-roadblock.dto';
 import { RoadblockService } from './roadblock.service';
 
@@ -12,14 +12,14 @@ export class RoadblockController {
     return this.roadblock.findAll();
   }
 
-  /** Terbuka untuk warga; hanya petugas yang bisa mencabut. */
+  /** Terbuka untuk warga; hanya petugas yang login bisa mencabut. */
   @Post()
   create(@Body() dto: CreateRoadblockDto) {
     return this.roadblock.create(dto);
   }
 
   @Delete(':id')
-  @UseGuards(OfficerGuard)
+  @Auth()
   remove(@Param('id', ParseIntPipe) id: number) {
     return this.roadblock.remove(id);
   }

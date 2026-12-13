@@ -6,3 +6,4 @@ dist/
 npm-debug.log*
 .login_at
 data/selamat.db
+docs/

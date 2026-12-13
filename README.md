@@ -8,7 +8,8 @@ src/
 ├── main.ts
 ├── app.module.ts
 ├── app.controller.ts
-├── common/      → jarak, guard petugas
+├── common/      → jarak
+├── auth/        → login dan role operator / rescuer
 ├── database/    → koneksi TypeORM + data awal
 ├── magma/       → login, token, cache, proxy MAGMA
 ├── village/      → dusun dan titik rawan
@@ -75,6 +76,11 @@ Buka: `http://localhost:3000/`
 | POST | `/api/roadblock` | lapor jalan terhalang, sekaligus minta rute baru |
 | GET | `/api/roadblock` | daftar halangan aktif |
 | DELETE | `/api/roadblock/:id` | cabut halangan (petugas) |
+| POST | `/api/auth/login` | login petugas |
+| GET | `/api/auth/me` | user yang login |
+| POST, GET | `/api/user` | kelola akun (operator) |
+| GET | `/api/confirm/summary` | penghitung orang diselamatkan |
+| DELETE | `/api/confirm/:id` | hapus laporan salah (operator) |
 | POST | `/api/confirm` | simpan konfirmasi |
 | GET | `/api/confirm` | daftar konfirmasi |
 | GET | `/api/magma/*` | proxy generik |
@@ -94,7 +100,7 @@ npm run check
 
 ## Catatan
 - `data/semeru.json` hanya dipakai untuk mengisi tabel yang masih kosong. Status KRB posko selalu diambil dari MAGMA, bukan dari file ini. Setelah mengubahnya, hapus `data/selamat.db` (posko buatan ikut terhapus).
-- Isi `OFFICER_KEY` supaya tambah/hapus posko butuh header `x-officer-key`.
+- Isi `OPERATOR_PASSWORD` dan `JWT_SECRET` di `.env`. Akses per role ada di `docs/KONTRAK-API.md`.
 - Token MAGMA disimpan di `.token` (atau bisa dikembangkan ke MySQL).
 - Cache respons 60 detik.
 - Login maks 1×/jam.

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { distanceKm, LatLng } from '../common/geo';
+import { ConfirmService } from '../confirm/confirm.service';
 import { readSeed } from '../database/seed';
 import { VillageService } from '../village/village.service';
 import { MagmaService } from '../magma/magma.service';
@@ -12,6 +13,7 @@ export class PriorityService {
     private readonly villageService: VillageService,
     private readonly shelterService: ShelterService,
     private readonly magma: MagmaService,
+    private readonly confirmService: ConfirmService,
   ) {}
 
   /** Hanya posko yang sudah pasti di luar KRB. */
@@ -70,6 +72,7 @@ export class PriorityService {
       priority: await this.computePriority(),
       posko: await this.shelterService.findAll(),
       bottleneck: await this.villageService.findBottlenecks(),
+      evacuation: await this.confirmService.summary(),
       updated_at: new Date().toISOString(),
     };
   }

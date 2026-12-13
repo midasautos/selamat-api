@@ -25,7 +25,8 @@ async function main() {
     },
   });
   process.chdir(dir); // tanpa .env dan token asli
-  process.env.OFFICER_KEY = 'rahasia';
+  process.env.OPERATOR_PASSWORD = 'password-operator';
+  process.env.JWT_SECRET = 'kunci-tes';
 
   const http = globalThis.fetch;
   (globalThis as any).fetch = async (url: string) => ({
@@ -42,20 +43,35 @@ async function main() {
     base = (await app.getUrl()).replace('[::1]', 'localhost');
     return app;
   };
-  const call = async (method: string, url: string, body?: object, key = 'rahasia') => {
+  let token = ''; // default semua request sebagai operator
+  const call = async (method: string, url: string, body?: object, auth = token) => {
     const r = await http(base + url, {
       method,
-      headers: { 'content-type': 'application/json', 'x-officer-key': key },
+      headers: { 'content-type': 'application/json', authorization: auth && `Bearer ${auth}` },
       body: body && JSON.stringify(body),
     });
     return { status: r.status, body: await r.json() };
   };
 
   let app = await start();
+  const login = (username: string, password: string) => call('POST', '/api/auth/login', { username, password }, '');
+  assert.strictEqual((await login('operator', 'salah-password')).status, 401);
+  token = (await login('operator', 'password-operator')).body.token;
+  const officer = { username: 'budi', password: 'password-budi', nama: 'Budi', role: 'rescuer' };
+  const created = (await call('POST', '/api/user', officer)).body;
+  assert.ok(created.id && !('password_hash' in created));
+  assert.strictEqual((await call('POST', '/api/user', officer)).status, 409);
+  const rescuer = (await login('budi', 'password-budi')).body.token;
+  assert.strictEqual((await call('GET', '/api/user', undefined, rescuer)).status, 403);
+  assert.strictEqual((await call('GET', '/api/dashboard', undefined, '')).status, 401);
+  assert.strictEqual((await call('GET', '/api/dashboard', undefined, 'palsu')).status, 401);
+  assert.ok((await call('GET', '/api/user')).body.every((u: any) => !('password_hash' in u)));
+  for (let i = 0; i < 5; i++) await login('korban', 'tebak-tebakan');
+  assert.strictEqual((await login('korban', 'tebak-tebakan')).status, 429);
   assert.strictEqual((await call('GET', '/api/shelter')).body.length, 4);
 
   const pos = { nama: 'Pos 1', lat: -8.2, lng: 113 };
-  assert.strictEqual((await call('POST', '/api/shelter', pos, 'salah')).status, 401);
+  assert.strictEqual((await call('POST', '/api/shelter', pos, '')).status, 401);
   assert.strictEqual((await call('POST', '/api/shelter', { nama: '', lat: 999 })).status, 400);
   const safe = (await call('POST', '/api/shelter', pos)).body;
   assert.strictEqual(safe.di_luar_krb, true);
@@ -67,7 +83,17 @@ async function main() {
   assert.ok(priority.every((p: any) => p.posko_terdekat !== 'Balai Desa Sumberwuluh'));
 
   assert.strictEqual((await call('POST', '/api/confirm', { dusun: 'X' })).status, 400);
-  assert.strictEqual((await call('POST', '/api/confirm', { dusun: 'X', status: 'ok' })).body.id, 1);
+  const report = { dusun: 'Sumberwuluh', status: 'sudah evakuasi', jumlah: 7 };
+  assert.strictEqual((await call('POST', '/api/confirm', report, '')).status, 401);
+  assert.strictEqual((await call('POST', '/api/confirm', { ...report, dusun: 'X' }, rescuer)).status, 400);
+  assert.strictEqual((await call('POST', '/api/confirm', { ...report, jumlah: -1 }, rescuer)).status, 400);
+  assert.strictEqual((await call('POST', '/api/confirm', report, rescuer)).body.id, 1);
+  const extra = (await call('POST', '/api/confirm', { ...report, jumlah: 3 }, rescuer)).body;
+  assert.strictEqual((await call('GET', '/api/confirm/summary', undefined, rescuer)).body.total_diselamatkan, 10);
+  assert.strictEqual((await call('DELETE', `/api/confirm/${extra.id}`, undefined, rescuer)).status, 403);
+  assert.strictEqual((await call('DELETE', `/api/confirm/${extra.id}`)).status, 200);
+  const dashboard = (await call('GET', '/api/dashboard')).body;
+  assert.deepStrictEqual(dashboard.evacuation.per_pelapor, [{ pelapor: 'budi', diselamatkan: 7 }]);
   assert.strictEqual((await call('GET', '/api/route?from=a&to=b')).status, 400);
   const route = (await call('GET', '/api/route?from=-8.2,112.99&to=-8.2,113')).body;
   assert.strictEqual(route.geometry.coordinates[1][1], -8.205); // memutar, hindari KRB

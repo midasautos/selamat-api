@@ -1,5 +1,5 @@
-import { Body, Controller, Delete, Get, Param, Post, UseGuards } from '@nestjs/common';
-import { OfficerGuard } from '../common/officer.guard';
+import { Body, Controller, Delete, Get, Param, Post } from '@nestjs/common';
+import { Auth } from '../auth/auth.guard';
 import { CreateShelterDto } from './dto/create-shelter.dto';
 import { ShelterService } from './shelter.service';
 
@@ -13,13 +13,13 @@ export class ShelterController {
   }
 
   @Post()
-  @UseGuards(OfficerGuard)
+  @Auth()
   create(@Body() dto: CreateShelterDto) {
     return this.shelter.create(dto);
   }
 
   @Delete(':id')
-  @UseGuards(OfficerGuard)
+  @Auth()
   remove(@Param('id') id: string) {
     return this.shelter.remove(id);
   }
