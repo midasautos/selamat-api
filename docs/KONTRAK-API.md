@@ -138,18 +138,28 @@ Gabungan untuk Command Center.
 ---
 
 ## GET /api/route?from=lat,lng&to=lat,lng
-Rute + estimasi waktu.
+Rute jalan yang menghindari KRB. `to` boleh dikosongkan: tujuan dipilih otomatis dari posko yang di luar KRB dan berjarak maksimal 1 km dari jalan.
 
-Contoh: `/api/route?from=-8.17,112.96&to=-8.185,112.985`
+Contoh: `/api/route?from=-8.175,112.965`
 
 ```json
 {
-  "source": "osrm",
-  "distance_km": 2.4,
-  "duration_min": 6,
-  "geometry": { "type": "LineString", "coordinates": [] }
+  "source": "osm",
+  "distance_km": 3.1,
+  "duration_min": 15,
+  "krb": { "max_level": 3, "inside_km": 1.2, "unchecked_km": 0 },
+  "geometry": { "type": "LineString", "coordinates": [[112.964, -8.174]] },
+  "to_road_km": 0.5,
+  "posko": { "id": "p3", "nama": "Lapangan Pronojiwo" }
 }
 ```
+
+- `krb`: level KRB tertinggi yang dilewati, panjang rute di dalam KRB, dan panjang ruas yang belum dicek.
+- `to_road_km`: jarak garis lurus dari `from` ke awal rute.
+- `posko`: hanya terisi kalau `to` dikosongkan.
+- HTTP 404 kalau lokasi di luar area peta (lebih dari 3 km dari jalan) atau tidak ada jalan.
+
+Jalan di KRB tidak diblokir, hanya diberi penalti, supaya orang di dalam zona tetap dapat jalan keluar.
 
 ---
 

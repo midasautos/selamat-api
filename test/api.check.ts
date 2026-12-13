@@ -10,6 +10,20 @@ import * as path from 'path';
 async function main() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'api-'));
   fs.cpSync(path.resolve(__dirname, '../data/semeru.json'), path.join(dir, 'data/semeru.json'));
+  // Peta mini: jalan pendek lewat sel KRB 3, jalan memutar lewat sel aman.
+  const write = (file: string, data: object) => fs.writeFileSync(path.join(dir, 'data', file), JSON.stringify(data));
+  write('roads.json', {
+    nodes: [[-8.2, 112.99], [-8.2, 112.995], [-8.2, 113], [-8.205, 112.995]],
+    edges: [[0, 1, 30, 0], [1, 2, 30, 0], [0, 3, 30, 0], [3, 2, 30, 0]],
+  });
+  const cell = (lat: number, lng: number) => `${Math.floor(lat / 0.0025)},${Math.floor(lng / 0.0025)}`;
+  write('krb.json', {
+    step: 0.0025,
+    levels: {
+      [cell(-8.2, 112.9925)]: 3, [cell(-8.2, 112.9975)]: 3,
+      [cell(-8.2025, 112.9925)]: 0, [cell(-8.2025, 112.9975)]: 0,
+    },
+  });
   process.chdir(dir); // tanpa .env dan token asli
   process.env.OFFICER_KEY = 'rahasia';
 
@@ -55,6 +69,12 @@ async function main() {
   assert.strictEqual((await call('POST', '/api/confirm', { dusun: 'X' })).status, 400);
   assert.strictEqual((await call('POST', '/api/confirm', { dusun: 'X', status: 'ok' })).body.id, 1);
   assert.strictEqual((await call('GET', '/api/route?from=a&to=b')).status, 400);
+  const route = (await call('GET', '/api/route?from=-8.2,112.99&to=-8.2,113')).body;
+  assert.strictEqual(route.geometry.coordinates[1][1], -8.205); // memutar, hindari KRB
+  assert.strictEqual(route.krb.max_level, 0);
+  const evac = (await call('GET', '/api/route?from=-8.2,112.99')).body;
+  assert.strictEqual(evac.posko.nama, 'Pos 1');
+  assert.strictEqual((await call('GET', '/api/route?from=-7,110')).status, 404);
   assert.strictEqual((await call('GET', '/api/geohazard')).status, 400);
   assert.strictEqual((await call('DELETE', `/api/posko/${danger.id}`)).status, 200);
   assert.strictEqual((await call('DELETE', '/api/posko/tidak-ada')).status, 404);

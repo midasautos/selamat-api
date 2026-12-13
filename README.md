@@ -70,10 +70,18 @@ Buka: `http://localhost:3000/`
 | GET | `/api/bottleneck` | titik rawan |
 | GET | `/api/priority` | skor prioritas dusun |
 | GET | `/api/dashboard` | gabungan untuk Command Center |
-| GET | `/api/route?from=&to=` | rute + estimasi waktu |
+| GET | `/api/route?from=&to=` | rute menghindari KRB; tanpa `to` menuju posko aman terbaik |
 | POST | `/api/confirm` | simpan konfirmasi |
 | GET | `/api/confirm` | daftar konfirmasi |
 | GET | `/api/magma/*` | proxy generik |
+
+## Data rute
+```bash
+node scripts/fetch-roads.mjs   # jalan sekitar Semeru dari OpenStreetMap
+node scripts/sample-krb.mjs    # level KRB di sepanjang jalan dari MAGMA, 1 request per 3 detik
+```
+Hasilnya `data/roads.json` dan `data/krb.json`. Restart server setelah data berubah.
+Atribusi wajib: © kontributor OpenStreetMap (ODbL) dan MAGMA Indonesia, PVMBG.
 
 ## Cek otomatis
 ```bash
