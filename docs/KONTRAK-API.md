@@ -1,200 +1,79 @@
-# Kontrak API — TITIK KRITIS
-### Framework-agnostic (bisa Express / NestJS / SvelteKit)
+# Kontrak API (frontend PANDU)
 
-Base URL dev: `http://localhost:3000`
-Base URL prod: `https://<domain-backend>`
-Semua response: **JSON**.
+Sumber kebenaran bentuk data: `PANDU/src/lib/api/types.ts`. Base path `/api`.
 
----
+**Sesi:** `POST /auth/login` memasang cookie HttpOnly `pandu_session` (12 jam). Untuk Apidog/curl, cookie
+tersimpan otomatis; header `Authorization: Bearer <token>` juga diterima.
 
-## GET /api/health
-Cek server & database.
+**Galat:** 401 belum login atau sesi habis, 403 peran salah, 404 tidak ada, 409 versi lama,
+422 isian tidak sah, 429 terlalu sering.
 
-```json
-{ "ok": true, "db": false }
-```
+## Tanpa login
 
----
+| Endpoint | Isi |
+| --- | --- |
+| `GET /status` | status resmi Semeru dari MAGMA; saat MAGMA mati memakai data terakhir |
+| `GET /impact-estimate?area=desa-1` | `{minMinutes,maxMinutes,scope,computedAt}` atau `null` |
+| `GET /shelters` | posko aktif |
+| `GET /message-templates` | templat pesan |
+| `GET /points?view=warga&since=` | `{items,removedIds,serverTime}` + ETag, 304 bila tidak berubah |
+| `POST /reports` | `{localId,hambatanKind,lat,lng,note?,capturedAt}`; idempoten |
+| `POST /reports/status` | `{localIds}` |
+| `POST /auth/login` | `{username,password}` -> `{role,username,displayName,expiresAt}` |
 
-## GET /api/status
-Status semua gunung api (dari MAGMA).
+## Petugas dan operator
 
-```json
-{
-  "url": "https://vsi.esdm.go.id",
-  "latest": [
-    { "level": 3, "status": "Level III (Siaga)", "jumlah": 3,
-      "daftar_gunungapi": ["Awu", "Merapi", "Semeru"] }
-  ]
-}
-```
+| Endpoint | Catatan |
+| --- | --- |
+| `POST /auth/logout`, `GET /auth/me` | |
+| `GET /points?view=petugas\|operator` | `operator` hanya untuk operator |
+| `POST /points` | operator saja: `aktif` (`source: sms` jadi `menunggu`) |
+| `POST /points/proposals` | petugas saja: usul ubah atau hapus |
+| `PATCH /points/:id` | `{patch,ifVersion}`; petugas hanya kapasitas/keterisian posko |
+| `POST /points/:id/verify` | operator: `approve`, `reject` (+`reason`), `merge` (+`mergeIntoId`) |
+| `POST /points/:id/archive` | operator |
+| `GET/POST /evacuation/locations`, `PATCH /evacuation/locations/:id` | desa yang didata |
+| `GET/POST /evacuation/entries` | `{id,locationId,delta,createdAt,kind?}`; koreksi pakai delta negatif |
+| `GET /facilities`, `PATCH /facilities/:id` | `{status,changedAt}` |
+| `GET /posts`, `PUT /posts/:id` | `{name?,capacity?,occupancy?,changedAt}` |
 
----
+## Operator saja (belum ada layarnya di frontend)
 
-## GET /api/status-date
-Status + tanggal berlaku.
+| Endpoint | Catatan |
+| --- | --- |
+| `GET/POST /user` | `{username,password,nama,role}`; role `operator` atau `petugas` |
+| `POST /eruption` | `{started_at?,note?}`; memunculkan estimasi dampak di aplikasi |
+| `DELETE /eruption` | mengakhiri |
 
----
+## Di luar kontrak frontend
 
-## GET /api/volcano/:code/var
-VAR per gunung. Contoh Semeru: `/api/volcano/SMR/var`.
+`GET /route?from=lat,lng&to=lat,lng` (menghindari KRB dan hambatan aktif), serta penerusan MAGMA:
+`/status-date`, `/volcano/:code/var`, `/ven/latest`, `/vona/latest`, `/geohazard`, `/magma/*`.
 
----
+## Belum dibuat
 
-## GET /api/ven/latest
-Letusan terbaru.
+Tahap 4-5 frontend: `/evacuation/events`, `/locations/*`, `/presence`, `/assignments`, `/instructions`, `/audit`.
 
----
+## Data lapangan, akun, dan pembaruan langsung
 
-## GET /api/vona/latest
-VONA terbaru.
+| Method | Path | Akses | Catatan |
+| --- | --- | --- | --- |
+| POST / GET | `/api/evacuation/events` | petugas, operator | idempoten menurut `id`; petugas hanya melihat lokasi tugasnya |
+| PUT | `/api/locations/:id/status` | petugas, operator | `{status, capturedAt}`; kiriman lebih lama diabaikan |
+| GET | `/api/locations/status` | petugas, operator | |
+| GET / POST | `/api/assignments` | GET: sesi; POST: operator | `{userId, locationIds}` |
+| POST | `/api/assignments/:id/ack` | petugas | `{state: terbaca\|diterima}` |
+| GET / POST | `/api/instructions` | GET: sesi; POST: operator | `{toUserIds, text}` |
+| POST | `/api/instructions/:id/ack` | petugas | |
+| GET / PATCH | `/api/accounts`, `/api/accounts/:userId` | operator | `{state: aktif\|nonaktif, area}`; akun nonaktif langsung kehilangan sesi |
+| GET | `/api/presence` | operator | |
+| POST | `/api/presence/heartbeat` | sesi | 204 |
+| GET | `/api/audit?page=&q=` | operator | 20 per halaman |
+| GET / PUT | `/api/settings` | operator | `{staleMinutes, reportHours, area}` |
+| GET | `/api/stream` | sesi | SSE; `changed` setiap ada tulisan, `ping` tiap 25 detik |
 
----
+Daftar `events`, `status`, `assignments`, `instructions` memakai `since` dan ETag seperti `/api/points`.
 
-## GET /api/geohazard?lat=&lng=
-Risiko lokasi (KRB, gerakan tanah, gempa, tsunami).
+Kalau DNS `vsi.esdm.go.id` gagal, alamatnya dicari lewat `https://8.8.8.8/resolve` (`src/magma/dns-fallback.ts`).
 
-Contoh: `/api/geohazard?lat=-8.1&lng=113.0`
-
-```json
-{
-  "success": true,
-  "data": {
-    "provinsi": "JAWA TIMUR",
-    "kab_kota": "LUMAJANG",
-    "volcano": { "namobj": "SEMERU" },
-    "ground_movement": { "unsur": "Tinggi" },
-    "earthquake": { "kelas": "..." },
-    "tsunami": null
-  }
-}
-```
-
----
-
-## GET /api/priority
-Skor prioritas per dusun (0–100) + level warna.
-
-```json
-[
-  { "id": "swl", "nama": "Sumberwuluh", "kk": 420, "lansia": 65,
-    "krb": 3, "skor": 92, "level": "merah",
-    "posko_terdekat": "Balai Desa Sumberwuluh", "jarak_posko_km": 0.8 }
-]
-```
-
-**Rumus:** `0.4 paparan + 0.3 kerentanan + 0.2 beban + 0.1 akses`
-**Level:** `merah` ≥ 66, `kuning` ≥ 40, `hijau` < 40.
-
----
-
-## GET /api/posko
-Daftar posko + kapasitas.
-
-```json
-[
-  { "id": "p1", "nama": "Balai Desa Sumberwuluh",
-    "lat": -8.17, "lng": 112.96, "kapasitas": 300, "di_luar_krb": true }
-]
-```
-
----
-
-## GET /api/bottleneck
-Titik rawan (jembatan, jalur lahar).
-
----
-
-## GET /api/dashboard
-Gabungan untuk Command Center.
-
-```json
-{
-  "volcano": { "code": "SMR", "name": "Semeru" },
-  "status": { "latest": [] },
-  "priority": [],
-  "posko": [],
-  "bottleneck": [],
-  "updated_at": "2026-12-11T..."
-}
-```
-
----
-
-## GET /api/route?from=lat,lng&to=lat,lng
-Rute + estimasi waktu.
-
-Contoh: `/api/route?from=-8.17,112.96&to=-8.185,112.985`
-
-```json
-{
-  "source": "osrm",
-  "distance_km": 2.4,
-  "duration_min": 6,
-  "geometry": { "type": "LineString", "coordinates": [] }
-}
-```
-
----
-
-## POST /api/confirm
-Simpan konfirmasi evakuasi.
-
-Body:
-```json
-{ "dusun": "Sumberwuluh", "status": "sudah evakuasi", "note": "-" }
-```
-Response:
-```json
-{ "ok": true, "id": 1 }
-```
-
----
-
-## GET /api/confirm
-Daftar konfirmasi (terbaru dulu).
-
-```json
-[
-  { "id": 1, "dusun": "Sumberwuluh", "status": "sudah evakuasi",
-    "note": null, "created_at": "2026-12-11T..." }
-]
-```
-
----
-
-## GET /api/magma/*
-Proxy generik ke MAGMA (untuk endpoint lain).
-
----
-
-## Model data MySQL
-
-```sql
-CREATE TABLE confirmations (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  dusun VARCHAR(120) NOT NULL,
-  status VARCHAR(40) NOT NULL,
-  note TEXT,
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-
-CREATE TABLE magma_token (
-  id INT PRIMARY KEY,
-  token TEXT NOT NULL,
-  expires_at BIGINT NOT NULL,
-  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-);
-```
-
----
-
-## Catatan implementasi (NestJS)
-- `MagmaModule` → login, token, cache, proxy.
-- `VolcanoModule` → status, VAR, VEN, VONA.
-- `PriorityModule` → skor prioritas.
-- `PoskoModule` → posko, bottleneck.
-- `ConfirmModule` → konfirmasi (MySQL).
-- Gunakan `@nestjs/config` untuk env.
-- Token MAGMA disimpan di MySQL (tabel `magma_token`), bukan memori.
-- Cache respons 60 detik.
+`POST /api/points` khusus operator. Petugas hanya bisa mengusulkan perubahan (`/api/points/proposals`) dan mengubah angka posko.
