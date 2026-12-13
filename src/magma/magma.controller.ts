@@ -1,5 +1,6 @@
 import { Controller, Get, Param, Query, Req } from '@nestjs/common';
 import { Request } from 'express';
+import { LocationQueryDto } from './dto/location-query.dto';
 import { MagmaService } from './magma.service';
 
 @Controller('api')
@@ -42,10 +43,7 @@ export class MagmaController {
   }
 
   @Get('geohazard')
-  geohazard(@Query('lat') lat: string, @Query('lng') lng: string) {
-    if (!lat || !lng) {
-      return { error: 'lat & lng wajib' };
-    }
+  geohazard(@Query() { lat, lng }: LocationQueryDto) {
     return this.safe(() =>
       this.magma.get(
         `/api/public/geohazard/my-location?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`,

@@ -8,9 +8,15 @@ src/
 ├── main.ts
 ├── app.module.ts
 ├── app.controller.ts
+├── common/      → jarak, guard petugas
+├── database/    → koneksi TypeORM + data awal
 ├── magma/       → login, token, cache, proxy MAGMA
-├── priority/    → prioritas, posko, bottleneck, dashboard, route
-└── confirm/     → konfirmasi evakuasi (MySQL/memori)
+├── dusun/       → dusun dan titik rawan
+├── posko/       → titik pengungsian (bisa tambah sendiri)
+├── priority/    → skor prioritas, dashboard
+├── route/       → rute
+└── confirm/     → konfirmasi evakuasi
+Tiap modul berisi controller, service, dan bila perlu dto/ serta entities/.
 data/
 └── semeru.json  → data contoh (ganti dengan data asli)
 ```
@@ -31,7 +37,7 @@ Isi:
 ```
 MAGMA_SECRET_KEY=<secret dari panitia>
 ```
-Opsional MySQL:
+Opsional MySQL (kalau kosong, data disimpan di `data/selamat.db`):
 ```
 MYSQL_HOST=...
 MYSQL_PORT=3306
@@ -59,6 +65,8 @@ Buka: `http://localhost:3000/`
 | GET | `/api/geohazard?lat=&lng=` | risiko lokasi |
 | GET | `/api/dusun` | data dusun |
 | GET | `/api/posko` | data posko |
+| POST | `/api/posko` | tambah posko `{nama, lat, lng, kapasitas?}`, KRB dicek otomatis |
+| DELETE | `/api/posko/:id` | hapus posko |
 | GET | `/api/bottleneck` | titik rawan |
 | GET | `/api/priority` | skor prioritas dusun |
 | GET | `/api/dashboard` | gabungan untuk Command Center |
@@ -67,7 +75,14 @@ Buka: `http://localhost:3000/`
 | GET | `/api/confirm` | daftar konfirmasi |
 | GET | `/api/magma/*` | proxy generik |
 
+## Cek otomatis
+```bash
+npm run check
+```
+
 ## Catatan
+- `data/semeru.json` hanya dipakai untuk mengisi tabel yang masih kosong. Status KRB posko selalu diambil dari MAGMA, bukan dari file ini. Setelah mengubahnya, hapus `data/selamat.db` (posko buatan ikut terhapus).
+- Isi `OFFICER_KEY` supaya tambah/hapus posko butuh header `x-officer-key`.
 - Token MAGMA disimpan di `.token` (atau bisa dikembangkan ke MySQL).
 - Cache respons 60 detik.
 - Login maks 1×/jam.

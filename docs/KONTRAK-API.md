@@ -100,6 +100,22 @@ Daftar posko + kapasitas.
 
 ---
 
+## POST /api/posko
+Tambah titik pengungsian. Header `x-officer-key` wajib kalau `OFFICER_KEY` diisi di server.
+
+Body (`kapasitas` opsional):
+```json
+{ "nama": "Pos 1", "lat": -8.183, "lng": 112.982, "kapasitas": 100 }
+```
+Response: data posko. `di_luar_krb` diisi otomatis dari MAGMA: `true` di luar KRB, `false` di dalam KRB, `null` gagal dicek. Hanya `true` yang direkomendasikan.
+
+## DELETE /api/posko/:id
+Hapus posko. Header sama seperti di atas. Response `{ "ok": true }`.
+
+Input yang tidak valid (di semua endpoint) dijawab HTTP 400.
+
+---
+
 ## GET /api/bottleneck
 Titik rawan (jembatan, jalur lahar).
 

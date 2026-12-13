@@ -13,8 +13,9 @@ export class MagmaService {
   private token: string | null = null;
   private tokenExp = 0;
   private loginPromise: Promise<string> | null = null;
+  private lastLogin = 0;
 
-  private readonly cache = new Map<string, { t: number; data: any }>();
+  private readonly cache = new Map<string, { t: number; data: Promise<any> }>();
   private readonly ttl = 60_000;
 
   constructor(private readonly config: ConfigService) {
@@ -28,12 +29,11 @@ export class MagmaService {
     this.loadToken();
   }
 
-  private fetchJson(url: string, init?: any): Promise<any> {
-    const f = (globalThis as any).fetch;
-    return f(url, init).then((r: any) => r.json());
-  }
-
   private loadToken() {
+    try {
+      this.lastLogin = Number(fs.readFileSync('.login_at', 'utf8')) || 0;
+    } catch {}
+
     // Cari token di folder ini, lalu di folder Express (biar tidak login ulang)
     const candidates = [
       { token: '.token', exp: '.token_exp' },
@@ -70,6 +70,16 @@ export class MagmaService {
     if (this.token && Date.now() < this.tokenExp) return this.token;
     if (this.loginPromise) return this.loginPromise;
 
+    // Batas MAGMA: login 1x/jam. Dicatat sebelum request, jadi login gagal dan restart ikut terhitung.
+    const wait = this.lastLogin + 3_600_000 - Date.now();
+    if (wait > 0) {
+      throw new Error(`Login MAGMA dibatasi 1x/jam, coba lagi ${Math.ceil(wait / 60_000)} menit lagi`);
+    }
+    this.lastLogin = Date.now();
+    try {
+      fs.writeFileSync('.login_at', String(this.lastLogin));
+    } catch {}
+
     this.loginPromise = (async () => {
       const url =
         `${this.base}/api/login/stakeholder` +
@@ -85,9 +95,9 @@ export class MagmaService {
       const j = await r.json();
       if (!j.token) throw new Error('Token tidak ada di response login');
 
-      const exp = j.expired_at
-        ? new Date(String(j.expired_at).replace(' ', 'T')).getTime() - 60_000
-        : Date.now() + 61 * 60 * 1000;
+      // Token berlaku sampai akhir hari `expired_at` (00:00 UTC hari berikutnya).
+      const day = Date.parse(String(j.expired_at).slice(0, 10));
+      const exp = day ? day + 86_400_000 - 60_000 : Date.now() + 61 * 60 * 1000;
 
       this.saveToken(j.token, exp);
       return j.token as string;
@@ -96,21 +106,30 @@ export class MagmaService {
     return this.loginPromise;
   }
 
-  async get(path: string): Promise<any> {
+  get(path: string): Promise<any> {
     const hit = this.cache.get(path);
     if (hit && Date.now() - hit.t < this.ttl) return hit.data;
 
-    const token = await this.getToken();
+    // Promise yang di-cache: request bersamaan cukup satu kali ke MAGMA.
+    const entry = { t: Date.now(), data: this.request(path) };
+    this.cache.set(path, entry);
+    // Gagal ditahan 3 detik saja (batas polling), lalu boleh dicoba lagi.
+    entry.data.catch(() => (entry.t = Date.now() - this.ttl + 3_000));
+    return entry.data;
+  }
+
+  private async request(path: string): Promise<any> {
+    // Endpoint /api/public/ tidak butuh token, jadi tetap jalan walau login sedang diblokir.
+    const headers: Record<string, string> = path.startsWith('/api/public/')
+      ? {}
+      : { Authorization: `Bearer ${await this.getToken()}` };
     const f = (globalThis as any).fetch;
-    const r = await f(this.base + path, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
+    const r = await f(this.base + path, { headers });
     if (!r.ok) {
+      if (r.status === 401) this.tokenExp = 0;
       const body = await r.text().catch(() => '');
       throw new Error(`MAGMA error ${r.status}: ${body.slice(0, 200)}`);
     }
-    const data = await r.json();
-    this.cache.set(path, { t: Date.now(), data });
-    return data;
+    return r.json();
   }
 }

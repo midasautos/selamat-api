@@ -16,6 +16,9 @@ export class AppController {
         '/api/geohazard?lat=-8.1&lng=113.0',
         '/api/priority',
         '/api/posko',
+        'POST /api/posko',
+        'DELETE /api/posko/:id',
+        '/api/dusun',
         '/api/bottleneck',
         '/api/dashboard',
         '/api/route?from=-8.17,112.96&to=-8.185,112.985',
@@ -28,6 +31,6 @@ export class AppController {
 
   @Get('api/health')
   health() {
-    return { ok: true };
+    return { ok: true, db: true };
   }
 }

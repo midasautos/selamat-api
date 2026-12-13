@@ -1,10 +1,12 @@
 import { Module } from '@nestjs/common';
+import { DusunModule } from '../dusun/dusun.module';
 import { MagmaModule } from '../magma/magma.module';
-import { PriorityService } from './priority.service';
+import { PoskoModule } from '../posko/posko.module';
 import { PriorityController } from './priority.controller';
+import { PriorityService } from './priority.service';
 
 @Module({
-  imports: [MagmaModule],
+  imports: [DusunModule, PoskoModule, MagmaModule],
   providers: [PriorityService],
   controllers: [PriorityController],
 })

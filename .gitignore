@@ -4,3 +4,5 @@ dist/
 .token
 .token_exp
 npm-debug.log*
+.login_at
+data/selamat.db
