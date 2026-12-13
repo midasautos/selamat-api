@@ -1,40 +1,40 @@
 import { Injectable } from '@nestjs/common';
 import { distanceKm, LatLng } from '../common/geo';
 import { readSeed } from '../database/seed';
-import { DusunService } from '../dusun/dusun.service';
+import { VillageService } from '../village/village.service';
 import { MagmaService } from '../magma/magma.service';
-import { Posko } from '../posko/entities/posko.entity';
-import { PoskoService } from '../posko/posko.service';
+import { Shelter } from '../shelter/entities/shelter.entity';
+import { ShelterService } from '../shelter/shelter.service';
 
 @Injectable()
 export class PriorityService {
   constructor(
-    private readonly dusunService: DusunService,
-    private readonly poskoService: PoskoService,
+    private readonly villageService: VillageService,
+    private readonly shelterService: ShelterService,
     private readonly magma: MagmaService,
   ) {}
 
   /** Hanya posko yang sudah pasti di luar KRB. */
-  private nearestSafePosko(from: LatLng, posko: Posko[]) {
-    let best: { posko: Posko; dist: number } | null = null;
-    for (const p of posko) {
+  private nearestSafeShelter(from: LatLng, shelters: Shelter[]) {
+    let best: { shelter: Shelter; dist: number } | null = null;
+    for (const p of shelters) {
       if (p.di_luar_krb !== true) continue;
       const dist = distanceKm(from, p);
-      if (!best || dist < best.dist) best = { posko: p, dist };
+      if (!best || dist < best.dist) best = { shelter: p, dist };
     }
     return best;
   }
 
   async computePriority() {
-    const dusun = await this.dusunService.findDusun();
-    if (!dusun.length) return [];
-    const posko = await this.poskoService.findAll();
+    const villages = await this.villageService.findVillages();
+    if (!villages.length) return [];
+    const shelters = await this.shelterService.findAll();
 
-    const maxKk = Math.max(...dusun.map((d) => d.kk || 1));
-    const nearest = dusun.map((d) => this.nearestSafePosko(d, posko));
+    const maxKk = Math.max(...villages.map((d) => d.kk || 1));
+    const nearest = villages.map((d) => this.nearestSafeShelter(d, shelters));
     const maxDist = Math.max(...nearest.map((n) => n?.dist || 0), 1);
 
-    return dusun
+    return villages
       .map((d, i) => {
         const np = nearest[i];
         const exposure = Math.min(1, (d.krb || 1) / 3);
@@ -50,7 +50,7 @@ export class PriorityService {
           ...d,
           skor: Math.round(score * 100),
           level,
-          posko_terdekat: np ? np.posko.nama : null,
+          posko_terdekat: np ? np.shelter.nama : null,
           jarak_posko_km: np ? Math.round(np.dist * 10) / 10 : null,
         };
       })
@@ -68,8 +68,8 @@ export class PriorityService {
       volcano: readSeed().volcano,
       status,
       priority: await this.computePriority(),
-      posko: await this.poskoService.findAll(),
-      bottleneck: await this.dusunService.findBottleneck(),
+      posko: await this.shelterService.findAll(),
+      bottleneck: await this.villageService.findBottlenecks(),
       updated_at: new Date().toISOString(),
     };
   }

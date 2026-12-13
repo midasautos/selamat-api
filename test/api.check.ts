@@ -52,14 +52,14 @@ async function main() {
   };
 
   let app = await start();
-  assert.strictEqual((await call('GET', '/api/posko')).body.length, 4);
+  assert.strictEqual((await call('GET', '/api/shelter')).body.length, 4);
 
   const pos = { nama: 'Pos 1', lat: -8.2, lng: 113 };
-  assert.strictEqual((await call('POST', '/api/posko', pos, 'salah')).status, 401);
-  assert.strictEqual((await call('POST', '/api/posko', { nama: '', lat: 999 })).status, 400);
-  const safe = (await call('POST', '/api/posko', pos)).body;
+  assert.strictEqual((await call('POST', '/api/shelter', pos, 'salah')).status, 401);
+  assert.strictEqual((await call('POST', '/api/shelter', { nama: '', lat: 999 })).status, 400);
+  const safe = (await call('POST', '/api/shelter', pos)).body;
   assert.strictEqual(safe.di_luar_krb, true);
-  const danger = (await call('POST', '/api/posko', { ...pos, lat: -8.1 })).body;
+  const danger = (await call('POST', '/api/shelter', { ...pos, lat: -8.1 })).body;
   assert.strictEqual(danger.di_luar_krb, false);
 
   const priority = (await call('GET', '/api/priority')).body;
@@ -73,15 +73,29 @@ async function main() {
   assert.strictEqual(route.geometry.coordinates[1][1], -8.205); // memutar, hindari KRB
   assert.strictEqual(route.krb.max_level, 0);
   const evac = (await call('GET', '/api/route?from=-8.2,112.99')).body;
-  assert.strictEqual(evac.posko.nama, 'Pos 1');
+  assert.strictEqual(evac.shelter.nama, 'Pos 1');
   assert.strictEqual((await call('GET', '/api/route?from=-7,110')).status, 404);
   assert.strictEqual((await call('GET', '/api/geohazard')).status, 400);
-  assert.strictEqual((await call('DELETE', `/api/posko/${danger.id}`)).status, 200);
-  assert.strictEqual((await call('DELETE', '/api/posko/tidak-ada')).status, 404);
+  assert.strictEqual((await call('DELETE', `/api/shelter/${danger.id}`)).status, 200);
+  assert.strictEqual((await call('DELETE', '/api/shelter/tidak-ada')).status, 404);
+
+  // Halangan di jalan memutar: rute pindah lewat KRB; dua-duanya terhalang: tidak ada rute.
+  const from = '-8.2,112.99';
+  const to = '-8.2,113';
+  assert.strictEqual((await call('POST', '/api/roadblock', { lat: -8.3, lng: 113 })).status, 400);
+  const first = (await call('POST', '/api/roadblock', { lat: -8.2025, lng: 112.9925, from, to }, '')).body;
+  assert.strictEqual(first.route.krb.max_level, 3);
+  const second = (await call('POST', '/api/roadblock', { lat: -8.2, lng: 112.9925, from, to })).body;
+  assert.strictEqual(second.route, null);
+  assert.strictEqual((await call('GET', `/api/route?from=${from}&to=${to}`)).status, 404);
+  assert.strictEqual((await call('DELETE', `/api/roadblock/${second.roadblock.id}`, undefined, '')).status, 401);
+  assert.strictEqual((await call('DELETE', `/api/roadblock/${second.roadblock.id}`)).status, 200);
 
   await app.close();
   app = await start(); // data harus tetap ada setelah restart
-  assert.strictEqual((await call('GET', '/api/posko')).body.length, 5);
+  assert.strictEqual((await call('GET', '/api/roadblock')).body.length, 1);
+  assert.strictEqual((await call('GET', `/api/route?from=${from}&to=${to}`)).body.krb.max_level, 3);
+  assert.strictEqual((await call('GET', '/api/shelter')).body.length, 5);
   assert.strictEqual((await call('GET', '/api/confirm')).body.length, 1);
   await app.close();
   console.log('OK');

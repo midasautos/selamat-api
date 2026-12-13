@@ -88,7 +88,7 @@ Skor prioritas per dusun (0–100) + level warna.
 
 ---
 
-## GET /api/posko
+## GET /api/shelter
 Daftar posko + kapasitas.
 
 ```json
@@ -100,7 +100,7 @@ Daftar posko + kapasitas.
 
 ---
 
-## POST /api/posko
+## POST /api/shelter
 Tambah titik pengungsian. Header `x-officer-key` wajib kalau `OFFICER_KEY` diisi di server.
 
 Body (`kapasitas` opsional):
@@ -109,7 +109,7 @@ Body (`kapasitas` opsional):
 ```
 Response: data posko. `di_luar_krb` diisi otomatis dari MAGMA: `true` di luar KRB, `false` di dalam KRB, `null` gagal dicek. Hanya `true` yang direkomendasikan.
 
-## DELETE /api/posko/:id
+## DELETE /api/shelter/:id
 Hapus posko. Header sama seperti di atas. Response `{ "ok": true }`.
 
 Input yang tidak valid (di semua endpoint) dijawab HTTP 400.
@@ -150,16 +150,39 @@ Contoh: `/api/route?from=-8.175,112.965`
   "krb": { "max_level": 3, "inside_km": 1.2, "unchecked_km": 0 },
   "geometry": { "type": "LineString", "coordinates": [[112.964, -8.174]] },
   "to_road_km": 0.5,
-  "posko": { "id": "p3", "nama": "Lapangan Pronojiwo" }
+  "shelter": { "id": "p3", "nama": "Lapangan Pronojiwo" }
 }
 ```
 
 - `krb`: level KRB tertinggi yang dilewati, panjang rute di dalam KRB, dan panjang ruas yang belum dicek.
 - `to_road_km`: jarak garis lurus dari `from` ke awal rute.
-- `posko`: hanya terisi kalau `to` dikosongkan.
+- `shelter`: hanya terisi kalau `to` dikosongkan.
 - HTTP 404 kalau lokasi di luar area peta (lebih dari 3 km dari jalan) atau tidak ada jalan.
 
 Jalan di KRB tidak diblokir, hanya diberi penalti, supaya orang di dalam zona tetap dapat jalan keluar.
+
+---
+
+## POST /api/roadblock
+Tombol "jalan terhalang". Ruas dalam 30 m dari titik ditutup untuk semua rute sampai dihapus. Tanpa kunci petugas.
+
+Body (`note`, `from`, `to` opsional):
+```json
+{ "lat": -8.176, "lng": 112.968, "note": "pohon tumbang", "from": "-8.175,112.965" }
+```
+Response:
+```json
+{ "roadblock": { "id": 1, "lat": -8.176, "lng": 112.968, "note": "pohon tumbang", "created_at": "..." }, "route": {} }
+```
+- `route`: rute baru dari `from` (bentuknya sama dengan `GET /api/route`), atau `null` kalau `from` kosong.
+- Kalau tidak ada rute lain, `route` = `null` dan ada `message`. Laporan tetap tersimpan.
+- HTTP 400 kalau titik tidak berada di jalan.
+
+## GET /api/roadblock
+Daftar halangan aktif, terbaru dulu.
+
+## DELETE /api/roadblock/:id
+Cabut halangan. Header `x-officer-key` wajib kalau `OFFICER_KEY` diisi.
 
 ---
 
@@ -219,7 +242,7 @@ CREATE TABLE magma_token (
 - `MagmaModule` → login, token, cache, proxy.
 - `VolcanoModule` → status, VAR, VEN, VONA.
 - `PriorityModule` → skor prioritas.
-- `PoskoModule` → posko, bottleneck.
+- `ShelterModule` → posko, bottleneck.
 - `ConfirmModule` → konfirmasi (MySQL).
 - Gunakan `@nestjs/config` untuk env.
 - Token MAGMA disimpan di MySQL (tabel `magma_token`), bukan memori.

@@ -5,8 +5,9 @@ import { MagmaModule } from './magma/magma.module';
 import { PriorityModule } from './priority/priority.module';
 import { ConfirmModule } from './confirm/confirm.module';
 import { DatabaseModule } from './database/database.module';
-import { DusunModule } from './dusun/dusun.module';
-import { PoskoModule } from './posko/posko.module';
+import { RoadblockModule } from './roadblock/roadblock.module';
+import { VillageModule } from './village/village.module';
+import { ShelterModule } from './shelter/shelter.module';
 import { RouteModule } from './route/route.module';
 
 @Module({
@@ -14,10 +15,11 @@ import { RouteModule } from './route/route.module';
     ConfigModule.forRoot({ isGlobal: true }),
     DatabaseModule,
     MagmaModule,
-    DusunModule,
-    PoskoModule,
+    VillageModule,
+    ShelterModule,
     PriorityModule,
     RouteModule,
+    RoadblockModule,
     ConfirmModule,
   ],
   controllers: [AppController],

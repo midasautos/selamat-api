@@ -1,6 +1,6 @@
 import { IsInt, IsLatitude, IsLongitude, IsNotEmpty, IsNumber, IsOptional, IsString, MaxLength, Min } from 'class-validator';
 
-export class CreatePoskoDto {
+export class CreateShelterDto {
   @IsString() @IsNotEmpty() @MaxLength(120)
   nama: string;
 

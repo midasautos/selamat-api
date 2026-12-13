@@ -1,7 +1,7 @@
 import { Column, Entity, PrimaryColumn } from 'typeorm';
 
 @Entity('posko')
-export class Posko {
+export class Shelter {
   @PrimaryColumn({ length: 40 }) id: string;
   @Column({ length: 120 }) nama: string;
   @Column('double') lat: number;

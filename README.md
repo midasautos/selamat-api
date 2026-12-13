@@ -11,10 +11,11 @@ src/
 ├── common/      → jarak, guard petugas
 ├── database/    → koneksi TypeORM + data awal
 ├── magma/       → login, token, cache, proxy MAGMA
-├── dusun/       → dusun dan titik rawan
-├── posko/       → titik pengungsian (bisa tambah sendiri)
+├── village/      → dusun dan titik rawan
+├── shelter/     → titik pengungsian (bisa tambah sendiri)
 ├── priority/    → skor prioritas, dashboard
 ├── route/       → rute
+├── roadblock/   → laporan jalan terhalang
 └── confirm/     → konfirmasi evakuasi
 Tiap modul berisi controller, service, dan bila perlu dto/ serta entities/.
 data/
@@ -63,14 +64,17 @@ Buka: `http://localhost:3000/`
 | GET | `/api/ven/latest` | letusan terbaru |
 | GET | `/api/vona/latest` | VONA terbaru |
 | GET | `/api/geohazard?lat=&lng=` | risiko lokasi |
-| GET | `/api/dusun` | data dusun |
-| GET | `/api/posko` | data posko |
-| POST | `/api/posko` | tambah posko `{nama, lat, lng, kapasitas?}`, KRB dicek otomatis |
-| DELETE | `/api/posko/:id` | hapus posko |
+| GET | `/api/village` | data dusun |
+| GET | `/api/shelter` | data posko |
+| POST | `/api/shelter` | tambah posko `{nama, lat, lng, kapasitas?}`, KRB dicek otomatis |
+| DELETE | `/api/shelter/:id` | hapus posko |
 | GET | `/api/bottleneck` | titik rawan |
 | GET | `/api/priority` | skor prioritas dusun |
 | GET | `/api/dashboard` | gabungan untuk Command Center |
 | GET | `/api/route?from=&to=` | rute menghindari KRB; tanpa `to` menuju posko aman terbaik |
+| POST | `/api/roadblock` | lapor jalan terhalang, sekaligus minta rute baru |
+| GET | `/api/roadblock` | daftar halangan aktif |
+| DELETE | `/api/roadblock/:id` | cabut halangan (petugas) |
 | POST | `/api/confirm` | simpan konfirmasi |
 | GET | `/api/confirm` | daftar konfirmasi |
 | GET | `/api/magma/*` | proxy generik |

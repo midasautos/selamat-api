@@ -15,8 +15,11 @@ const PENALTY = [1, 3, 10, 30];
 /** Sel yang belum dicek diperlakukan seperti KRB 1, bukan dianggap aman. */
 const UNKNOWN_PENALTY = PENALTY[1];
 const MAX_SNAP_KM = 3;
+/** Ruas sedekat ini dari titik halangan ikut ditutup. */
+const BLOCK_KM = 0.03;
+const MAX_SKIP_KM = 0.1;
 
-interface Edge {
+export interface Edge {
   to: number;
   km: number;
   hours: number;
@@ -28,6 +31,7 @@ export class RoadGraph {
   private readonly points: LatLng[];
   private readonly adj: Edge[][];
   private readonly main: number[]; // titik di jaringan jalan terbesar
+  private readonly segments: { a: LatLng; b: LatLng; edges: Edge[] }[] = [];
 
   constructor(roads: Roads, krb: Krb) {
     this.points = roads.nodes.map(([lat, lng]) => ({ lat, lng }));
@@ -43,8 +47,13 @@ export class RoadGraph {
         krb.levels[`${Math.floor((p.lat + q.lat) / 2 / krb.step)},${Math.floor((p.lng + q.lng) / 2 / krb.step)}`];
       const hours = km / speed;
       const cost = hours * (level === undefined ? UNKNOWN_PENALTY : PENALTY[level]);
-      this.adj[a].push({ to: b, km, hours, cost, level });
-      if (!oneway) this.adj[b].push({ to: a, km, hours, cost, level });
+      const edges: Edge[] = [{ to: b, km, hours, cost, level }];
+      this.adj[a].push(edges[0]);
+      if (!oneway) {
+        edges.push({ to: a, km, hours, cost, level });
+        this.adj[b].push(edges[1]);
+      }
+      this.segments.push({ a: p, b: q, edges });
       parent[root(a)] = root(b);
     }
 
@@ -55,18 +64,35 @@ export class RoadGraph {
   }
 
   /** Titik jalan terdekat, atau null kalau lokasinya di luar cakupan peta. */
-  snap(at: LatLng, maxKm = MAX_SNAP_KM): number | null {
+  snap(at: LatLng, maxKm = MAX_SNAP_KM, blocked = new Set<Edge>()): number | null {
+    let nearest = Infinity; // titik terdekat, tertutup atau tidak
     let best: number | null = null;
     let bestKm = maxKm;
     for (const i of this.main) {
       const km = distanceKm(at, this.points[i]);
-      if (km <= bestKm) [best, bestKm] = [i, km];
+      nearest = Math.min(nearest, km);
+      // Titik yang semua jalannya tertutup dilewati, supaya pelapor di lokasi halangan tetap dapat rute.
+      const closed = this.adj[i].length > 0 && this.adj[i].every((e) => blocked.has(e));
+      if (km <= bestKm && !closed) [best, bestKm] = [i, km];
     }
-    return best;
+    // Jangan sampai titik pengganti melompati halangan.
+    return best !== null && bestKm - nearest <= MAX_SKIP_KM ? best : null;
+  }
+
+  /** Ruas yang tertutup oleh titik-titik halangan. */
+  // shortcut: memeriksa semua ruas per titik; pakai indeks spasial kalau area atau jumlah laporan membesar.
+  blockedEdges(points: LatLng[]): Set<Edge> {
+    const blocked = new Set<Edge>();
+    for (const at of points) {
+      for (const s of this.segments) {
+        if (segmentKm(at, s.a, s.b) <= BLOCK_KM) s.edges.forEach((e) => blocked.add(e));
+      }
+    }
+    return blocked;
   }
 
   /** Dijkstra ke target yang paling murah (cepat dan aman). */
-  route(start: number, targets: Set<number>) {
+  route(start: number, targets: Set<number>, blocked = new Set<Edge>()) {
     const cost = new Map<number, number>([[start, 0]]);
     const prev = new Map<number, { from: number; edge: Edge }>();
     const heap: [number, number][] = [[0, start]];
@@ -76,6 +102,7 @@ export class RoadGraph {
       if (c > cost.get(node)!) continue;
       if (targets.has(node)) return this.describe(start, node, prev);
       for (const edge of this.adj[node]) {
+        if (blocked.has(edge)) continue;
         const next = c + edge.cost;
         if (next < (cost.get(edge.to) ?? Infinity)) {
           cost.set(edge.to, next);
@@ -115,6 +142,17 @@ export class RoadGraph {
       },
     };
   }
+}
+
+/** Jarak titik ke ruas garis (km); proyeksi datar cukup akurat untuk jarak sependek ini. */
+function segmentKm(at: LatLng, a: LatLng, b: LatLng): number {
+  const kx = 111.32 * Math.cos((at.lat * Math.PI) / 180);
+  const ax = (a.lng - at.lng) * kx;
+  const ay = (a.lat - at.lat) * 110.57;
+  const dx = (b.lng - a.lng) * kx;
+  const dy = (b.lat - a.lat) * 110.57;
+  const t = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(ax + t * dx, ay + t * dy);
 }
 
 // Binary heap kecil; Node tidak punya priority queue bawaan.
